@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Мій розклад — PWA</title>
+  <meta name="theme-color" content="#111827" />
+  <meta name="description" content="Мобільний розклад із позначками &quot;вичитано&quot; та нотатками. Працює офлайн як PWA." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --card:#111827; /* gray-900 */
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --acc:#22d3ee; /* cyan-400 */
+      --done:#374151; /* gray-700 */
+    }
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box}
+    a{color:var(--acc);text-decoration:none}
+    header{position:sticky;top:0;background:linear-gradient(180deg, rgba(15,23,42,.98), rgba(15,23,42,.9));backdrop-filter:blur(8px);z-index:20;border-bottom:1px solid #1f2937}
+    .wrap{max-width:980px;margin:0 auto;padding:12px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .title{font-weight:700;font-size:20px;letter-spacing:.2px}
+    .btn{background:#1f2937;border:1px solid #374151;color:var(--text);padding:8px 12px;border-radius:12px;cursor:pointer}
+    .btn[aria-pressed="true"],.btn.primary{background:var(--acc);color:#071318;border-color:#06b6d4}
+    .btn.ghost{background:transparent;border-color:#334155}
+    .btn.small{padding:6px 10px;font-size:14px}
+    .seg{display:flex;border:1px solid #334155;border-radius:12px;overflow:hidden}
+    .seg button{border:0;background:transparent;color:var(--muted);padding:8px 12px}
+    .seg button[aria-pressed="true"]{background:#111827;color:var(--text)}
+    main{padding:12px}
+    .controls{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:720px){.controls{grid-template-columns:1fr auto auto auto}}
+    .field{display:flex;gap:8px;align-items:center}
+    input[type="date"], input[type="text"], select{background:#0b1220;color:var(--text);border:1px solid #334155;border-radius:10px;padding:8px 10px}
+    .switch{display:inline-flex;align-items:center;gap:8px}
+    .switch input{accent-color:var(--acc)}
+    .cards{display:grid;gap:10px}
+    .card{background:var(--card);border:1px solid #1f2937;border-radius:16px;padding:12px;display:grid;gap:8px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+    .title2{font-weight:700;font-size:16px}
+    .badge{display:inline-flex;gap:6px;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:var(--muted);font-size:12px}
+    .done{opacity:.65;background:linear-gradient(0deg, rgba(17,24,39,.9), rgba(17,24,39,.9));}
+    textarea{width:100%;min-height:64px;resize:vertical;background:#0b1220;color:var(--text);border:1px solid #334155;border-radius:12px;padding:8px}
+    .grid-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+    .daycol{background:var(--card);border:1px solid #1f2937;border-radius:14px;overflow:hidden}
+    .dayhead{padding:8px 10px;border-bottom:1px solid #1f2937;color:var(--muted);font-weight:600}
+    .slot{padding:8px 10px;border-top:1px dashed #1f2937}
+    .help{color:var(--muted);font-size:13px}
+    .pill{font-size:12px;border:1px solid #334155;border-radius:999px;padding:2px 8px;color:var(--muted)}
+    .footer{padding:30px 12px;color:var(--muted);text-align:center}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row" role="toolbar" aria-label="Головні дії">
+      <div class="title">Мій розклад</div>
+      <div style="flex:1"></div>
+      <button id="installBtn" class="btn small ghost" hidden>Встановити</button>
+      <button id="shareBtn" class="btn small ghost" hidden>Поділитися</button>
+      <button id="addHomeBtn" class="btn small">Додати на екран</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="controls" aria-label="Фільтри та навігація">
+      <div class="field">
+        <div class="seg" role="tablist" aria-label="Режими перегляду">
+          <button class="btn" role="tab" data-view="day" aria-pressed="true">День</button>
+          <button class="btn" role="tab" data-view="week" aria-pressed="false">Тиждень</button>
+          <button class="btn" role="tab" data-view="agenda" aria-pressed="false">Agenda</button>
+        </div>
+      </div>
+      <div class="field">
+        <button id="prevBtn" class="btn" title="Назад" aria-label="Назад">↤</button>
+        <input id="datePicker" type="date" />
+        <button id="todayBtn" class="btn ghost">Сьогодні</button>
+        <button id="nextBtn" class="btn" title="Вперед" aria-label="Вперед">↦</button>
+      </div>
+      <div class="field">
+        <input id="search" type="text" placeholder="Пошук по курсу/групі/аудиторії" />
+      </div>
+      <div class="field switch">
+        <input id="onlyTodo" type="checkbox" />
+        <label for="onlyTodo">Показувати лише невичитані</label>
+      </div>
+    </section>
+
+    <section id="list" class="cards" aria-live="polite" aria-busy="true"></section>
+
+    <section id="weekView" hidden>
+      <div class="grid-week" id="weekGrid"></div>
+    </section>
+
+    <div class="footer">Працює офлайн. Дані й нотатки зберігаються локально у вашому браузері.</div>
+  </main>
+
+  <script>
+    // ---------- Дані розкладу (витяг) ----------
+    const RAW = [
+      {dow:1, time:"09:00-10:20", title:"Соціальні комунікації", type:"Лек.", groups:"ФКіТБ+ФPRЖІП: ІКД-25, ІКД-15, ТБР-15, ТБРа-35, ТБА-45, ТБО-55, ТБФ-75, ТБЗ-65", room:"—", dates:["2025-09-01","2025-09-08","2025-09-15","2025-09-22","2025-09-29","2025-10-06","2025-10-13","2025-10-20","2025-10-27","2025-11-03","2025-11-10"]},
+      {dow:1, time:"12:30-13:50", title:"Соціальні комунікації", type:"Пр.", groups:"ФКіТБ", room:"606 ауд (ключ)", dates:["2025-09-08","2025-09-15","2025-09-22","2025-09-29","2025-10-06","2025-10-13","2025-10-20","2025-10-27","2025-11-03","2025-11-10","2025-11-17"]},
+      {dow:1, time:"14:10-15:30", title:"Штучний інтелект та креатив", type:"Пр.", groups:"ТМК-74 (19)", room:"414", dates:["2025-09-08","2025-09-15","2025-09-22","2025-09-29","2025-10-06","2025-10-13","2025-10-20","2025-10-27"]},
+      {dow:2, time:"09:00-10:20", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"Коледжі (...)", room:"онлайн", dates:["2025-09-02","2025-09-09","2025-09-16","2025-09-23","2025-09-30","2025-10-07","2025-10-14","2025-10-21","2025-10-28","2025-11-04","2025-11-11","2025-11-18"]},
+      {dow:2, time:"12:30-13:50", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"Ж, ПР, ...", room:"онлайн", dates:["2025-09-02","2025-09-16","2025-09-30"]},
+      {dow:2, time:"12:30-13:50", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"ТА, РЕМС, ...", room:"онлайн", dates:["2025-09-09","2025-09-23","2025-10-07"]},
+      {dow:3, time:"09:00-10:20", title:"КУК Штучний інтелект та креатив", type:"Пр.", groups:"ПР-15, Ж-15 (КУК)", room:"504 КУК", dates:["2025-10-01","2025-10-08","2025-10-15","2025-10-22","2025-10-29","2025-11-05","2025-11-12","2025-11-19"]},
+      {dow:3, time:"10:40-12:00", title:"Штучний інтелект та креатив", type:"Пр.", groups:"ТБА-34 (19)", room:"414", dates:["2025-09-10","2025-09-17","2025-09-24","2025-10-01","2025-10-08","2025-10-15","2025-10-22","2025-10-29"]},
+      {dow:3, time:"12:30-13:50", title:"Штучний інтелект та креатив", type:"Пр.", groups:"ТБО-44+ТБФ-64 (20)", room:"414", dates:["2025-09-10","2025-09-17","2025-09-24","2025-10-01","2025-10-08","2025-10-15","2025-10-22","2025-10-29"]},
+      {dow:3, time:"14:10-15:30", title:"Соціальні комунікації", type:"Пр.", groups:"ФКіТБ", room:"—", dates:["2025-09-24","2025-10-01","2025-10-08","2025-10-15","2025-10-22","2025-10-29","2025-11-05","2025-11-12","2025-11-19"]},
+      {dow:4, time:"09:00-10:20", title:"Штучний інтелект та креатив", type:"Пр.", groups:"ТБР-14 (25)", room:"412 (ключ на вахті)", dates:["2025-09-11","2025-09-18","2025-09-25","2025-10-02","2025-10-09","2025-10-16","2025-10-23","2025-10-30"]},
+      {dow:4, time:"10:40-12:00", title:"Штучний інтелект та креатив", type:"Пр.", groups:"ТБРа-24+ТБЗ-54 (34)", room:"412", dates:["2025-09-11","2025-09-18","2025-09-25","2025-10-02","2025-10-09","2025-10-16","2025-10-23","2025-10-30"]},
+      {dow:4, time:"12:30-13:50", title:"КУК Штучний інтелект та креатив", type:"Пр.", groups:"КУК", room:"504 КУК", dates:["2025-10-02","2025-10-09","2025-10-16","2025-10-23","2025-10-30","2025-11-06","2025-11-13","2025-11-20"]},
+      {dow:5, time:"09:00-10:20", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"Ж, ПР, ГРС, ГРТС, ІМ, ДХМг/с/оС, ТЕС", room:"онлайн", dates:["2025-09-05","2025-09-12","2025-09-19","2025-09-26","2025-10-03","2025-10-10","2025-10-17","2025-10-24","2025-10-31","2025-11-07","2025-11-14","2025-11-21"]},
+      {dow:5, time:"10:40-12:00", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"ТА, РЕМС, ТБА, ТБР, ТБО, ТБРА, ТБФ, ТБЗ, СХ", room:"онлайн", dates:["2025-09-05","2025-09-12","2025-09-19","2025-09-26","2025-10-03","2025-10-10","2025-10-17","2025-10-24","2025-10-31","2025-11-07","2025-11-14","2025-11-21"]},
+      {dow:5, time:"12:30-13:50", title:"КУК Соціальні комунікації онлайн", type:"Лекції", groups:"Коледжі (...)", room:"онлайн", dates:["2025-10-03","2025-10-10","2025-10-17"]}
+    ];
+
+    // ---------- Утиліти ----------
+    const pad = n => String(n).padStart(2,'0');
+    const parseTime = (s)=>{const [h1,m1,h2,m2] = s.match(/\\d+/g).map(Number);return {h1,m1,h2,m2}};
+    function toDate(dateStr, timeRange){
+      const {h1,m1,h2,m2} = parseTime(timeRange);
+      const d = new Date(dateStr+"T"+pad(h1)+":"+pad(m1)+":00");
+      const e = new Date(dateStr+"T"+pad(h2)+":"+pad(m2)+":00");
+      return {start:d,end:e};
+    }
+    const EVENTS = RAW.flatMap(ev=> ev.dates.map(date=>({
+      id: `${ev.title}|${date}|${ev.time}|${ev.groups}`,
+      date, dow: ev.dow, time: ev.time, title: ev.title, type: ev.type, groups: ev.groups, room: ev.room,
+      ...toDate(date, ev.time)
+    })) ).sort((a,b)=> a.start - b.start);
+
+    // ---------- Збереження стану ----------
+    const store = {
+      keyDone:'schedule_done_v1', keyNotes:'schedule_notes_v1',
+      get done(){return JSON.parse(localStorage.getItem(this.keyDone)||'{}')},
+      set done(v){localStorage.setItem(this.keyDone, JSON.stringify(v))},
+      get notes(){return JSON.parse(localStorage.getItem(this.keyNotes)||'{}')},
+      set notes(v){localStorage.setItem(this.keyNotes, JSON.stringify(v))},
+      toggle(id){const d=this.done; d[id]=!d[id]; this.done=d},
+      writeNote(id, text){const n=this.notes;n[id]=text;this.notes=n}
+    };
+
+    // ---------- Рендер ----------
+    const $list = document.getElementById('list');
+    const $week = document.getElementById('weekView');
+    const $weekGrid = document.getElementById('weekGrid');
+    const $date = document.getElementById('datePicker');
+    const $onlyTodo = document.getElementById('onlyTodo');
+    const $search = document.getElementById('search');
+
+    const views = document.querySelectorAll('[data-view]');
+    let currentView = 'day';
+    let cursor = new Date();
+
+    function setDateInput(d){
+      $date.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
+    }
+    function sameDay(a,b){return a.getFullYear()==b.getFullYear() && a.getMonth()==b.getMonth() && a.getDate()==b.getDate()}
+    function filterEvents(){
+      const q = ($search.value||'').toLowerCase().trim();
+      const done = store.done; const onlyTodo = $onlyTodo.checked;
+      return EVENTS.filter(e=>{
+        const hay = `${e.title} ${e.type} ${e.groups} ${e.room}`.toLowerCase();
+        if(q && !hay.includes(q)) return false;
+        if(onlyTodo && done[e.id]) return false;
+        return true;
+      });
+    }
+    function render(){
+      document.getElementById('list').hidden = currentView!=='day' && currentView!=='agenda';
+      document.getElementById('weekView').hidden = currentView!=='week';
+      const now = cursor;
+      if(currentView==='day'){
+        const dayEvents = filterEvents().filter(e=> sameDay(new Date(e.date), now));
+        renderCards(dayEvents);
+      } else if(currentView==='agenda'){
+        const ag = filterEvents().filter(e=> new Date(e.date)>= new Date(now.toDateString())).slice(0,120);
+        renderCards(ag);
+      } else if(currentView==='week'){
+        renderWeek(now);
+      }
+    }
+    function renderCards(items){
+      $list.setAttribute('aria-busy','true');
+      $list.innerHTML = '';
+      if(items.length===0){
+        $list.innerHTML = `<div class="help">Немає пар за вибраними фільтрами.</div>`;
+        $list.removeAttribute('aria-busy');
+        return;
+      }
+      const done = store.done; const notes = store.notes;
+      for(const e of items){
+        const line = document.createElement('div');
+        const isDone = !!done[e.id];
+        line.className = 'card' + (isDone?' done':''); 
+        line.innerHTML = `
+          <div class="top">
+            <div>
+              <div class="title2">${e.title} <span class="badge">${e.type}</span></div>
+              <div class="meta">
+                <span class="pill">${e.date}</span>
+                <span class="pill">${e.time}</span>
+                <span class="pill">${e.groups}</span>
+                <span class="pill">${e.room||''}</span>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn small" data-action="toggle">${isDone?'Відмінити':'Вичитано'}</button>
+            </div>
+          </div>
+          <div>
+            <label class="help" for="n_${e.id}">Короткі нотатки</label>
+            <textarea id="n_${e.id}" placeholder="Дедлайн, що взяти, лінки тощо…">${notes[e.id]||''}</textarea>
+          </div>
+        `;
+        line.querySelector('[data-action="toggle"]').addEventListener('click', ()=>{store.toggle(e.id); render()});
+        line.querySelector('textarea').addEventListener('change', (ev)=>{store.writeNote(e.id, ev.target.value)});
+        $list.appendChild(line);
+      }
+      $list.removeAttribute('aria-busy');
+    }
+    function startOfWeek(d){
+      const x = new Date(d);
+      const day = (x.getDay()+6)%7; 
+      x.setDate(x.getDate()-day);
+      x.setHours(0,0,0,0);
+      return x;
+    }
+    function renderWeek(d){
+      $weekGrid.innerHTML = '';
+      const monday = startOfWeek(d);
+      const days = Array.from({length:7}, (_,i)=>{const dd=new Date(monday);dd.setDate(dd.getDate()+i);return dd});
+      const data = filterEvents();
+      for(const dd of days){
+        const col = document.createElement('div');
+        col.className='daycol';
+        const labels = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+        col.innerHTML = `<div class="dayhead">${labels[(dd.getDay()+6)%7]} · ${dd.getFullYear()}-${pad(dd.getMonth()+1)}-${pad(dd.getDate())}</div>`;
+        const items = data.filter(e=> sameDay(new Date(e.date), dd));
+        if(items.length===0){
+          const s = document.createElement('div'); s.className='slot'; s.innerHTML='<span class="help">—</span>'; col.appendChild(s);
+        }
+        for(const e of items){
+          const done = !!store.done[e.id];
+          const s = document.createElement('div'); s.className='slot'+(done?' done':''); 
+          s.innerHTML = `
+            <div class="row" style="justify-content:space-between;gap:6px">
+              <div>
+                <div class="title2" style="font-size:14px">${e.title} <span class="badge">${e.type}</span></div>
+                <div class="meta"><span class="pill">${e.time}</span> <span class="pill">${e.groups}</span></div>
+              </div>
+              <button class="btn small" data-id="${e.id}">${done?'Відмінити':'Вичитано'}</button>
+            </div>`;
+          s.querySelector('button').addEventListener('click', ()=>{store.toggle(e.id); render()});
+          col.appendChild(s);
+        }
+        $weekGrid.appendChild(col);
+      }
+    }
+
+    // ---------- Керування ----------
+    document.getElementById('todayBtn').onclick = ()=>{cursor = new Date(); setDateInput(cursor); render()};
+    document.getElementById('prevBtn').onclick = ()=>{cursor.setDate(cursor.getDate()-1); setDateInput(cursor); render()};
+    document.getElementById('nextBtn').onclick = ()=>{cursor.setDate(cursor.getDate()+1); setDateInput(cursor); render()};
+    $date.onchange = ()=>{cursor = new Date($date.value); render()};
+    $search.oninput = ()=> render();
+    $onlyTodo.onchange = ()=> render();
+
+    views.forEach(b=> b.addEventListener('click', ()=>{
+      views.forEach(x=> x.setAttribute('aria-pressed','false'));
+      b.setAttribute('aria-pressed','true');
+      currentView = b.dataset.view; render();
+    }));
+
+    // ---------- SW & A2HS ----------
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e)=>{
+      e.preventDefault(); deferredPrompt=e; document.getElementById('installBtn').hidden=false;
+    });
+    document.getElementById('installBtn').onclick = async ()=>{
+      if(!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null;
+      document.getElementById('installBtn').hidden=true;
+    };
+
+    document.getElementById('addHomeBtn').onclick = ()=>{
+      alert('Android: меню ⋮ → Додати на головний екран.\n\niOS: кнопка Share → Add to Home Screen.');
+    };
+
+    if(navigator.share){ 
+      document.getElementById('shareBtn').hidden=false; 
+      document.getElementById('shareBtn').onclick=()=>{
+        navigator.share({title:'Мій розклад', text:'Мій мобільний розклад', url: location.href}).catch(()=>{});
+      };
+    }
+
+    // ---------- Старт ----------
+    setDateInput(cursor); render();
+  </script>
+</body>
+</html>
